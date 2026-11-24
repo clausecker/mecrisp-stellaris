@@ -13,10 +13,17 @@ $40021000 constant RCC
 	RCC $00 + constant RCC.CR
 	RCC $08 + constant RCC.CFGR
 	RCC $0C + constant RCC.PLLCFGR
+	RCC $58 + constant RCC.APB1ENR1
 
 $40022000 constant FLASH.ACR 		\ Flash Access Control Register
 
+$40007000 constant PWR
+	PWR $80 + constant PWR.CR5
+
 $40004400 constant USART2
+	USART2 $00 + constant USART2.CR1
+	USART2 $0C + constant USART2.BRR
+	USART2 $1C + constant USART2.ISR
 
 : baud ( n -- reg-val )
 	hclk @ over /mod -rot
@@ -33,18 +40,22 @@ $40004400 constant USART2
 	8 lshift + swap
 	4 lshift + 
 	24 bit + 							\ PLLREN: Main PLL PLLCLK output enable
-	%10 + RCC.PLLCFGR bis! ;			\ HSI16 clock selected as PLL entry
+	%10 + RCC.PLLCFGR ! ;				\ HSI16 clock selected as PLL entry
+											\ (a store: PLLN is 16 after reset)
 	
 \ set PLL as system clock with hclk = n MHz, (see case)
 \ actual hclk after reset = 16 MHz from HSI16
+\ PLL input 16 MHz / 4 = 4 MHz, VCO 96 .. 344 MHz
+\ Once after reset only: the PLL can not be changed while it runs.
 : pllSysClk ( n -- )
+	24 bit RCC.CR bit@ if drop cr ." PLL already on, reset first" exit then
 	dup case
-		32 of %0011 16 %00 vco 1 waitState! endof
+		32 of %0011 64 %11 vco 1 waitState! endof
 		36 of %0011 54 %10 vco 1 waitState! endof
 		40 of %0011 80 %11 vco 2 waitState! endof
 		48 of %0011 48 %01 vco 3 waitState! endof
-\		64 of %0011 32 %00 vco 3 waitState! endof
-\		72 of %0011 36 %00 vco 3 waitState! endof
+		64 of %0011 32 %00 vco 3 waitState! endof
+		72 of %0011 36 %00 vco 3 waitState! endof
 		80 of %0011 80 %01 vco 3 waitState! endof
 		100 of %0011 50 %00 vco 4 waitState! endof
 		120 of %0011 60 %00 vco 4 waitState! endof
@@ -55,13 +66,27 @@ $40004400 constant USART2
 	
 	1000000 * hclk !					\ save new system clock variable 
 
+	hclk @ 150000000 > if				\ above 150 MHz:
+		28 bit RCC.APB1ENR1 bis!		\ PWREN
+		8 bit PWR.CR5 bic!				\ R1MODE = 0: range 1 boost mode
+	then
+
+	begin 6 bit USART2.ISR bit@ until	\ TC: terminal has sent everything
+	0 bit USART2.CR1 bic!				\ UE = 0: BRR can only be written while disabled
+
 	24 bit RCC.CR bis!					\ PLL enable
 	begin 25 bit RCC.CR bit@ until		\ wait for PLL ready flag
 
+	hclk @ 80000000 > if				\ step above 80 MHz with AHB / 2 first
+		%1000 4 lshift RCC.CFGR bis!	\ HPRE = /2
+	then
 	%11 RCC.CFGR bis! 					\ 11: PLL selected as system clock
-	begin %11 2 lshift RCC.CFGR bit@ until	\ PLL used as system clock
+	begin RCC.CFGR @ %1100 and %1100 = until	\ SWS = 11: PLL used as system clock
+	100 0 do loop						\ wait more than 1 us
+	%1111 4 lshift RCC.CFGR bic!		\ HPRE = /1
 
-	115200 baud USART2 $0C + ! ;		\ Set Baud rate divider for 115200 Baud @ n MHz
+	115200 baud USART2.BRR !			\ Set Baud rate divider for 115200 Baud @ n MHz
+	0 bit USART2.CR1 bis! ;				\ UE = 1
 
 	
 \ full speed clock
