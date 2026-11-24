@@ -16,12 +16,12 @@
 @    along with this program.  If not, see <http://www.gnu.org/licenses/>.
 @
 
-@ Schreiben und Löschen des Flash-Speichers im STM32G071.
+@ Schreiben und Löschen des Flash-Speichers im STM32G431.
 
 @ this chip has ecc flash memory protection and supports 64 bit writes
 @ as 2 consecutive word accesses to one 64 bit area only
 
-@ Write and Erase Flash in STM32G071.
+@ Write and Erase Flash in STM32G431 (single bank, 2 kb pages).
 @ Porting: Rewrite this ! You need hflash! and - as far as possible - cflash!
 
 
@@ -40,7 +40,6 @@
 .equ bit10, 1 << 10
 .equ bit11, 1 << 11
 .equ bit12, 1 << 12
-@for STM32G071 we will introduce 8 byte mode later
 
 hexflashstore_fehler:
   Fehler_Quit "Flash cannot be written twice"
@@ -50,7 +49,6 @@ hexflashstore_fehler:
 eightflashstore: @ ( x1 x2 addr -- ) x1 contains LSB of those 64 bits.
 @ -----------------------------------------------------------------------------
   push {r0, r1, r2, r3, r4, r5, lr}
-  @ Check if this goes into core - don't allow that ! No need to check for because of the second check.
   @ Perform write only if desired destination is in erased state...
 
   movs r0, #7
@@ -58,7 +56,17 @@ eightflashstore: @ ( x1 x2 addr -- ) x1 contains LSB of those 64 bits.
   beq 1f
     Fehler_Quit "8flash! needs 8-aligned address"
 
-1:ldr r0, [tos]  @ tos contains address to write
+  @ Only the flash dictionary can be written. This keeps the core safe and
+  @ rejects addresses in the 0x08000000 mirror, which would be offset twice.
+1:ldr r0, =Kernschutzadresse
+  cmp tos, r0
+  blo 2f
+  ldr r0, =FlashDictionaryEnde
+  cmp tos, r0
+  blo 3f
+2:  Fehler_Quit "8flash! outside of flash dictionary"
+
+3:ldr r0, [tos]  @ tos contains address to write
   adds r0, #1    @ quick check if memory contains $ffffffff
   bne hexflashstore_fehler
 
@@ -114,6 +122,12 @@ eightflashstore: @ ( x1 x2 addr -- ) x1 contains LSB of those 64 bits.
 
   
 unlock_flash_control:
+  @ Clear error flags left over from an earlier operation or from the
+  @ programmer: while one is set, the next program or erase is refused (PGSERR).
+  ldr r2, =FLASH_SR
+  ldr r3, =0xC3FB @ OPTVERR RDERR FASTERR MISERR PGSERR SIZERR PGAERR WRPERR PROGERR OPERR EOP
+  str r3, [r2]
+
   @ Unlock Flash Control
   ldr r2, =FLASH_KEYR
   ldr r3, =0x45670123
@@ -135,6 +149,13 @@ flashpageerase:
   cmp r0, r3
   blo 2f
 
+  @ The page number below is taken from address bits 17:11, so an address
+  @ beyond the flash dictionary, like one in the 0x08000000 mirror,
+  @ would select a page of the core.
+  ldr r3, =FlashDictionaryEnde
+  cmp r0, r3
+  bhs 2f
+
   bl unlock_flash_control
 
   @ Enable erase
@@ -144,13 +165,12 @@ flashpageerase:
 
   @ page size 2048 byte
   @ bit 10:0 byte address
-  @ bit 18:11 page number
-  @ bit 19 bank number
+  @ bit 17:11 page number
   @ Set page to erase
-  @ shift down bits 19:11 -> bit 11:3
+  @ shift down bits 17:11 -> bit 9:3
   movs r1, #11-3
-  lsrs r0, r1      @ shift down bankNr and address address to BKER, PNB[7:0]
-  ldr r2, =0xFF8   @ bank and page mask
+  lsrs r0, r1      @ shift down address to PNB[6:0]
+  ldr r2, =0x3F8   @ page mask
   ands r0, r2      @ mask out other bits
   movs r1 ,#2
   orrs r0, r1      @ select page erase  
@@ -208,6 +228,7 @@ eraseflash_intern:
   cpsid i
         ldr r1, =FlashDictionaryEnde
         ldr r2, =0xFFFF
+        b 3f
 
 1:      ldrh r3, [r0]
         cmp r3, r2
@@ -219,8 +240,8 @@ eraseflash_intern:
         writeln " from Flash"
         bl flashpageerase
 2:      adds r0, #2
-        cmp r0, r1
-        bne 1b
+3:      cmp r0, r1
+        blo 1b
   writeln "Finished. Reset !"
   bl Restart
 
@@ -229,5 +250,12 @@ eraseflash_intern:
   @ Beginnt an der angegebenen Adresse mit dem Löschen des Dictionaries.
 @ -----------------------------------------------------------------------------
         popda r0
+        @ Scan whole halfwords and never start inside the core.
+        movs r1, #1
+        bics r0, r1
+        ldr r1, =FlashDictionaryAnfang
+        cmp r0, r1
+        bhs eraseflash_intern
+        movs r0, r1
         b.n eraseflash_intern
 .ltorg

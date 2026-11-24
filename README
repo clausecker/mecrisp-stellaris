@@ -1756,6 +1756,18 @@ Interrupts:
 ; Specials for STM32G431:
 ;------------------------------------------------------------------------------
 
+Flash:
+        eraseflash      ( -- ) Erases everything. Clears Ram. Restarts Forth.
+
+        eraseflashfrom  ( a-addr -- ) Starts erasing at this address.
+                                      Clears Ram. Restarts Forth.
+
+        flashpageerase  ( a-addr -- ) Erase one 2k flash page only. Take care:
+                                      No Reset, no dictionary reinitialisation.
+
+        8flash!         ( x1 x2 a-addr -- ) Writes 8 bytes to flash, x1 first.
+                                      8-aligned, in the flash dictionary only.
+
 Interrupts:
 
         irq-adc         ( -- a-addr ) Memory locations for IRQ-Hooks
