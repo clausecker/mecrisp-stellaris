@@ -24,13 +24,19 @@
 @ All interrupt handlers work the same way and are generated with a macro:
 @------------------------------------------------------------------------------
 
-interrupt exti0_1
-interrupt exti2_3
-interrupt exti4_15
+interrupt exti0
+interrupt exti1
+interrupt exti2
+interrupt exti3
+interrupt exti4
+interrupt exti9_5
+interrupt exti15_10
 interrupt adc
 interrupt tim1_up
 interrupt tim1_cc
+interrupt tim2
 interrupt tim3
+interrupt tim4
 
 @------------------------------------------------------------------------------
 

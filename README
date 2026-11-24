@@ -1753,6 +1753,28 @@ Interrupts:
   Look into vectors.s and interrupts.s to add more interrupts.
 
 ;------------------------------------------------------------------------------
+; Specials for STM32G431:
+;------------------------------------------------------------------------------
+
+Interrupts:
+
+        irq-adc         ( -- a-addr ) Memory locations for IRQ-Hooks
+        irq-exti0
+        irq-exti1
+        irq-exti2
+        irq-exti3
+        irq-exti4
+        irq-exti9_5
+        irq-exti15_10
+        irq-tim1_up
+        irq-tim1_cc
+        irq-tim2
+        irq-tim3
+        irq-tim4
+
+  Look into vectors.s and interrupts.s to add more interrupts.
+
+;------------------------------------------------------------------------------
 ; Specials for STM32F401, STM32F411, STM32F407 and STM32F429:
 ;------------------------------------------------------------------------------
 
