@@ -54,6 +54,7 @@ $E000E018 constant STK_CURRENT
 	until drop ;
 
 \ for uSec timing messurement
+\ The us words take over the SysTick: they stop the ms timer (millis).
 : preload-usTimer ( preload -- )
     disableSystimer 						\ Disable SysTick during setup
     STK_RELOAD !	    					\ reload value for 24 bit timer
@@ -69,7 +70,7 @@ $E000E018 constant STK_CURRENT
     disableSystimer ;
 	
 : delay-us ( us -- )
-    mhz@ * 3 rshift preload-usTimer			\ ticks @ AHB/8-clock
+    mhz@ * 3 rshift 1 max preload-usTimer	\ ticks @ AHB/8-clock, 0 would never count
 	begin
 		16 bit STK_CTRL @ and
 	until
