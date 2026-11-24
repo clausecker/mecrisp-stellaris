@@ -39,7 +39,7 @@
 
         .equ RCC_BASE        ,   0x40021000
 		.equ RCC_AHB1ENR     ,   RCC_BASE + 0x48
-	    .equ RCC_AHB2ENR     ,   RCC_BASE + 0x4C @ gpiod  - b3
+	    .equ RCC_AHB2ENR     ,   RCC_BASE + 0x4C @ gpioa..gpiog - b0..b6
 	    .equ RCC_APB1ENR1    ,   RCC_BASE + 0x58 @ usart2 - b17
 
         @ USART2 register map Tx=PA2, Rx=PA3
@@ -66,19 +66,31 @@
 uart_init:
 @ -----------------------------------------------------------------------------
 
-  @ Turn on the clocks for all GPIOs.
+  @ Turn on the clocks for all GPIOs. Port E is bonded out on the 100 pin
+  @ STM32G431Vx only, port G has PG10 (NRST) on every package.
+  @ Enabling the clock of a port a package does not bond out is harmless.
   ldr r1, = RCC_AHB2ENR
-  ldr r0, = BIT0 + BIT1 + BIT2 + BIT3 + BIT5 @ IOPAEN IOPBEN IOPCEN IOPDEN IOPFEN
+  ldr r2, [r1]
+  ldr r0, = BIT0 + BIT1 + BIT2 + BIT3 + BIT4 + BIT5 + BIT6 @ GPIOAEN ... GPIOGEN
+  orrs r0, r2
   str r0, [r1]
 
-  @ Turn on the clock for USART2.
+  @ Turn on the clock for USART2. Keep RTCAPBEN, which is set at reset.
   ldr r1, = RCC_APB1ENR1
+  ldr r2, [r1]
   ldr r0, = BIT17 @ USART2EN
+  orrs r0, r2
   str r0, [r1]
 
-  @ Set PORTA pins 2 and 3 in alternate function mode
+  @ Set PORTA pins 2 and 3 in alternate function mode. Read-modify-write:
+  @ the reset value 0xABFF FFFF has PA13, PA14 and PA15 in alternate
+  @ function mode for SWD and JTAG, and they should stay that way.
   ldr r1, = GPIOA_MODER
-  ldr r0, = 0xEBFFFFAF @ 0xEBFF FFFF is Reset value for Port A, and switch PA2 and PA3 to alternate function
+  ldr r0, [r1]
+  movs r2, #0xF0 @ MODER2 and MODER3
+  bics r0, r2
+  movs r2, #0xA0 @ 10: Alternate function
+  orrs r0, r2
   str r0, [r1]
 
   @ Set alternate function 7 to enable USART2 pins on Port A

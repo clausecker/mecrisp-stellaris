@@ -21,5 +21,9 @@ Hardware and configuration for STM32G431KB:
 	- Start programming
 
   On startup, this runs with internal 16 MHz HSI clock.
+
+  The same binary runs on every STM32G431 with 128 KB flash: G431KB, CB,
+  RB, MB and VB (100 pins). The terminal is always USART2 on PA2 (TX) and
+  PA3 (RX), 115200 baud. The clocks of GPIO ports A to G are on.
   
 
