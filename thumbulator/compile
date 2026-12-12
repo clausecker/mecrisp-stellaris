@@ -13,3 +13,4 @@ cc -o thumbulator-numworks         -O2 thumbulator-numworks.c
 cc -o thumbulator-palanqin         -O2 thumbulator-palanqin.c
 cc -o thumbulator-lpc845m301       -O2 thumbulator-lpc845m301.c
 cc -o thumbulator-rp2040           -O2 thumbulator-rp2040.c
+cc -o thumbulator-nrf52840       -O2 thumbulator-nrf52840.c

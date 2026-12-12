@@ -612,6 +612,11 @@ int execute ( void )
    //  1111 0               11 1  
      
      
+   if ((inst & 0xFFFFFF80) == 0xF3BF8F00) // DSB, DMB, ISB: memory is always in order here
+   {
+     return(0);
+   }
+
    if ((inst & 0xF800D000) == 0xF000D000) // BL
    {   
     
@@ -1743,8 +1748,8 @@ if(DISS) fprintf(stderr,"cmps r%u,r%u\n",rn,rm);
    //CPS
    if((inst&0xFFE8)==0xB660)
    {
-if(DISS) fprintf(stderr,"cps TODO\n");
-       return(1);
+if(DISS) fprintf(stderr,"cps\n");
+       return(0); // No interrupts are emulated, cpsid/cpsie do nothing.
    }
 
    //CPY copy high register

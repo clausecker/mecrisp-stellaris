@@ -13,3 +13,4 @@ rm -f thumbulator-numworks
 rm -f thumbulator-palanqin
 rm -f thumbulator-lpc845m301
 rm -f thumbulator-rp2040
+rm -f thumbulator-nrf52840
