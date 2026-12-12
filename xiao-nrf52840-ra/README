@@ -1,0 +1,94 @@
+Mecrisp-Stellaris RA for the Seeed XIAO nRF52840 (and XIAO nRF52840 Plus)
+==========================================================================
+
+Based on the microbit-v2-ra (nRF52833) port. The factory UF2 bootloader
+and the SoftDevice stay in place; Mecrisp runs as the "application" at
+0x27000 and never enables the SoftDevice.
+
+Console
+-------
+
+Legacy UART0, 115200 8N1, no flow control, 3.3 V levels:
+
+  XIAO D6 = P1.11  TX  ->  RXD of the USB-serial adapter
+  XIAO D7 = P1.12  RX  <-  TXD of the USB-serial adapter
+  XIAO GND             --  GND
+
+The native USB port is not used by Mecrisp (it only serves the bootloader).
+
+Memory map
+----------
+
+  0x00000 - 0x00FFF  MBR
+  0x01000 - 0x26FFF  SoftDevice S140 7.x (untouched)
+  0x27000 - 0x2CFFF  Mecrisp core
+  0x2D000 - 0xF3FFF  Flash dictionary, 796 kb, 4 kb pages
+  0xF4000 - 0xFFFFF  UF2 bootloader and its settings (never written)
+  RAM: 256 kb, all of it
+
+hflash! and flashpageerase refuse addresses outside the dictionary, so the
+bootloader cannot be erased from Forth.
+
+Check INFO_UF2.TXT on the bootloader drive first: it must report a
+SoftDevice S140 7.x. With S140 6.1.1 the application starts at 0x26000;
+change FlashAnfang (mecrisp-stellaris-xiao-nrf52840.s), the rom ORIGIN
+(memmap) and UF2BASE (Makefile) accordingly.
+
+Building and flashing
+---------------------
+
+  cd mecrisp-stellaris-source/xiao-nrf52840-ra
+  make                           # -> mecrisp-stellaris-xiao-nrf52840.bin
+  cp mecrisp-stellaris-xiao-nrf52840.bin ../../xiao-nrf52840-ra/
+  cd ../../xiao-nrf52840-ra
+  ./release                      # -> mecrisp-stellaris-xiao-nrf52840.uf2
+
+(mecrisp-stellaris-source/assemble does the make and the copy for all
+ports.)
+
+Double-tap the reset button: the bootloader drive shows up. Copy the .uf2
+onto it; the board resets into Mecrisp.
+
+First boot erases whatever the previous application left in the dictionary
+area ("Erase block at ..." for every used page, then a reset). This happens
+only once.
+
+To get back into the bootloader without double-tapping, set the UF2 magic
+in GPREGRET and reset:
+
+  $57 $4000051C ! reset
+
+Precompiled image with tools
+----------------------------
+
+precompiled/mecrisp-stellaris-xiao-nrf52840-with-tools.{uf2,bin}
+holds the core plus conditional compilation, dump, fixed point math,
+the M3/M4 disassembler, dictionary tools, forget, multitasking, the
+DWT cycle counter and a 4 kb page cornerstone. "eraseflash" is
+redefined to go back to exactly this state.
+
+It is built in the Thumbulator, nothing has to be typed in on the board:
+
+  make -C ../mecrisp-stellaris-source/xiao-nrf52840-ra
+  (cd ../thumbulator && cc -O2 -o thumbulator-nrf52840 thumbulator-nrf52840.c)
+  ./release
+
+The precompiled image cannot clean up after another application. On a
+board that ran something else (e.g. the factory demo), flash the plain
+core image once first: its first boot erases the dictionary.
+
+  ../thumbulator/thumbulator-nrf52840 precompiled/mecrisp-stellaris-xiao-nrf52840-with-tools.bin
+
+runs the image in the emulator (console on stdin/stdout).
+
+SWD (probe-rs, openocd) works as well: flash the .bin at 0x27000.
+Do not use "erase all" or you lose the bootloader.
+
+Hardware notes
+--------------
+
+- The HFXO (32 MHz crystal) is started at boot for an accurate baud rate.
+  That costs some 100s of uA; low power code has to stop the UART and the
+  HFXO before sleeping.
+- P0.09/P0.10 are NFC pins until UICR NFCPINS is cleared.
+- RGB LED (active low): red P0.26, green P0.30, blue P0.06.

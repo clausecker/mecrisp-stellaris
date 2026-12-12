@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+
+# Precompiled contents:
+
+cat ../common/conditional.txt \
+    ../common/dump.txt \
+    ../common/fixpt-math-lib.fs \
+    ../common/disassembler-m3.txt \
+    ../common/dictionary-tools.txt \
+    ../common/forget.txt \
+    ../common/multitask.txt \
+    ../common/cycles.txt \
+    cornerstone.txt \
+    > included.fs
+echo "cornerstone eraseflash" >> included.fs
+
+./buildcore-xiao ../thumbulator/thumbulator-nrf52840 \
+    ../mecrisp-stellaris-source/xiao-nrf52840-ra/mecrisp-stellaris-xiao-nrf52840.bin \
+    included.fs \
+    precompiled/mecrisp-stellaris-xiao-nrf52840-with-tools

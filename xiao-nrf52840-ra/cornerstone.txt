@@ -1,0 +1,8 @@
+
+\ Cornerstone for the 4 kb flash pages of the nRF52840
+
+: cornerstone ( Name ) ( -- )
+  <builds begin here $FFF and while 0 h, repeat
+  does>   begin dup  $FFF and while 2+   repeat
+          eraseflashfrom
+;

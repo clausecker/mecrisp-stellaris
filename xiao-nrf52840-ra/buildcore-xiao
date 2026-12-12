@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+
+# Usage: buildcore-xiao thumbulator mecrisp-stellaris-binary forth-source output-basename
+# Writes output-basename.bin, starting at 0x27000.
+
+base=0x27000
+family=0xADA52840
+uf2conv=$(dirname "$0")/../rp2040-ra/tools/uf2conv.py
+
+{
+  echo "compiletoflash"
+  cat "$3"
+  echo 'compiletoflash here hex DABBAD00 !'
+} | "$1" "$2"
+
+echo
+
+mkdir -p "$(dirname "$4")"
+mv coredump.bin "$4.bin"
+
+# uf2conv pads the last 256 byte block with zeros. Zeros behind the
+# dictionary pointer would end up in flash and look like used space,
+# so pad the image with erased bytes first.
+pad=$(((256 - $(wc -c <"$4.bin") % 256) % 256))
+{
+  cat "$4.bin"
+  head -c "${pad}" /dev/zero | tr '\0' '\377'
+} >"$4.uf2.bin"
+python3 "${uf2conv}" -c -f "${family}" -b "${base}" -o "$4.uf2" "$4.uf2.bin"
+rm "$4.uf2.bin"
